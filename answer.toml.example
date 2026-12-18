@@ -1,41 +1,36 @@
-# ==============================================================================
-# Proxmox VE Automated Installation - Example Answer File
-# ==============================================================================
-# 1. Rename this file to "answer.toml".
-# 2. Replace the placeholder values below with your own settings.
-#
-# Full documentation: https://pve.proxmox.com/wiki/Automated_Installation
-# ==============================================================================
-
 [global]
-keyboard = "en-us"              # e.g. "de", "de-ch", "en-gb"
-country = "us"                  # e.g. "at", "de", "ch"
-fqdn = "pve.home.arpa"          # Must contain a dot (e.g. "pve.local", not "pve")
-mailto = "admin@example.com"
-timezone = "UTC"                # e.g. "Europe/Vienna", "Europe/Berlin"
-root_password = "ChangeThisStrongPassword!"
+keyboard = "de"
+country = "at"
+fqdn = "pve01.example.local"
+mailto = "admin@example.local"
+timezone = "Europe/Vienna"
 
-# Optional: Add one or more SSH public keys for root login
-# root_ssh_keys = [
-#   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... user@workstation"
-# ]
+# Plaintext password:
+root_password = "SecurePasswordChangeMe!"
+
+# Do not automatically reboot on installation error
+reboot_on_error = false
 
 [network]
-# Option A: DHCP (default - check your router's DHCP leases after install)
-source = "from-dhcp"
+# Option A: Obtain IP via DHCP
+# source = "from-dhcp"
 
-# Option B: Static IP (comment out "source = from-dhcp" above before uncommenting)
-# source = "from-answer"
-# cidr = "192.168.1.50/24"
-# gateway = "192.168.1.1"
-# dns = "192.168.1.1"
+# Option B: Static IP configuration
+source = "from-answer"
+cidr = "192.168.1.10/24"
+dns = "192.168.1.1"
+gateway = "192.168.1.1"
+
+# Select network interface via filter (e.g., by MAC or udev attribute)
+# If only one interface is present, the filter can be omitted.
+filter.ID_NET_NAME_MAC = "enx*"
 
 [disk-setup]
-# Option A: Single disk with ext4 (default)
+# Possible filesystems: "ext4", "xfs", "zfs"
 filesystem = "ext4"
-disk_list = ["/dev/sda"]        # For NVMe, e.g. ["/dev/nvme0n1"]
 
-# Option B: ZFS RAID-1 mirror (comment out Option A above before uncommenting)
-# filesystem = "zfs"
-# zfs.raid = "raid1"
-# disk_list = ["/dev/nvme0n1", "/dev/nvme1n1"]
+# Specify target disk directly by name:
+disk_list = ["sda"]
+
+# Alternatively: Select disk via udev filter (safer with multiple disks):
+# filter.ID_SERIAL = "Samsung_SSD_870_EVO_*"
