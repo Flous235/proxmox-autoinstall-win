@@ -33,11 +33,27 @@ A user-friendly PowerShell script to create **unattended (headless) Proxmox VE b
 ```text
 .
 ├── Create-ProxmoxAutoUSB.ps1   # Creates the bootable USB stick + 'proxmox-ais' partition
-├── answer.toml.example         # Optional template (never commit real passwords)
+├── answer.toml.example         # Optional template
 └── README.md
 ```
 
-> **Security Tip:** Add `answer.toml` and `*.iso` to your `.gitignore` so you never accidentally commit root passwords or large ISO images to a repository.
+---
+
+## Installation
+
+### Option 1: Clone with Git
+```powershell
+git clone [https://github.com/Flous235/proxmox-autoinstall-usb-windows.git](https://github.com/Flous235/proxmox-autoinstall-usb-windows.git)
+cd proxmox-autoinstall-usb-windows
+```
+
+### Option 2: Download without Git
+1. Open [github.com/Flous235/proxmox-autoinstall-usb-windows](https://github.com/Flous235/proxmox-autoinstall-usb-windows).
+2. Click the green **Code** button and select **Download ZIP**.
+3. Extract the archive to a local folder of your choice (e.g. `C:\Tools\proxmox-autoinstall-usb-windows`).
+
+*(No further installation is needed — the script runs directly with built-in Windows PowerShell 5.1.)*
+
 
 ---
 
@@ -161,3 +177,4 @@ You can pass any or all arguments directly to skip the interactive prompts:
 ## License
 
 Add your preferred license here (for example, [MIT License](https://choosealicense.com/licenses/mit/)).
+](https://github.com/Flous235/proxmox-autoinstall-usb-windows.git)
