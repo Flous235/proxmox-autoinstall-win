@@ -43,7 +43,7 @@ A user-friendly PowerShell script to create **unattended (headless) Proxmox VE b
 
 ### Option 1: Clone with Git
 ```powershell
-git clone [https://github.com/Flous235/proxmox-autoinstall-usb-windows.git](https://github.com/Flous235/proxmox-autoinstall-usb-windows.git)
+git clone https://github.com/Flous235/proxmox-autoinstall-usb-windows.git
 cd proxmox-autoinstall-usb-windows
 ```
 
