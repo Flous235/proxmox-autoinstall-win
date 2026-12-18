@@ -38,7 +38,7 @@ No administrator privileges are needed to prepare or inspect an ISO file.
 
    ```powershell
    git clone https://github.com/Flous235/proxmox-autoinstall-win.git
-   cd proxmox-auto-install-win
+   cd proxmox-autoinstall-win
    ```
 
 2. **(Optional) Run basic checks on your `answer.toml`:**
