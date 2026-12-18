@@ -37,23 +37,20 @@ No administrator privileges are needed to prepare or inspect an ISO file.
 1. **Download or clone the repository:**
 
    ```powershell
-   git clone [https://github.com/](https://github.com/)Flous235/proxmox-autoinstall-win.git
+   git clone https://github.com/Flous235/proxmox-autoinstall-win.git
    cd proxmox-auto-install-win
    ```
 
 2. **(Optional) Run basic checks on your `answer.toml`:**
 
    ```powershell
-   .\Proxmox-AutoInstallAssistant.ps1 validate-answer `
-     -InputPath "C:\Downloads\answer.toml"
+   .\Proxmox-AutoInstallAssistant.ps1 validate-answer -InputPath "C:\Downloads\answer.toml"
    ```
 
 3. **Embed `answer.toml` into your Proxmox ISO:**
 
    ```powershell
-   .\Proxmox-AutoInstallAssistant.ps1 prepare-iso `
-     -InputPath "C:\Downloads\proxmox-ve.iso" `
-     -AnswerFile "C:\Downloads\answer.toml"
+   .\Proxmox-AutoInstallAssistant.ps1 prepare-iso -InputPath "C:\Downloads\proxmox-ve.iso" -AnswerFile "C:\Downloads\answer.toml"
    ```
 
    By default, this creates `proxmox-ve-auto-from-iso.iso` in the same folder as the input ISO.
@@ -61,8 +58,7 @@ No administrator privileges are needed to prepare or inspect an ISO file.
 4. **Inspect the generated ISO before flashing:**
 
    ```powershell
-   .\Proxmox-AutoInstallAssistant.ps1 inspect-iso `
-     -InputPath "C:\Downloads\proxmox-ve-auto-from-iso.iso"
+   .\Proxmox-AutoInstallAssistant.ps1 inspect-iso -InputPath "C:\Downloads\proxmox-ve-auto-from-iso.iso"
    ```
 
    Pass `-ShowSensitive` if you want to display passwords or tokens verbatim instead of `<redacted>`.
@@ -91,12 +87,7 @@ Embeds `/auto-installer-mode.toml` (`mode = "iso"`), `/answer.toml`, and an opti
 **With optional parameters:**
 
 ```powershell
-.\Proxmox-AutoInstallAssistant.ps1 prepare-iso `
-  -InputPath "C:\Downloads\proxmox-ve.iso" `
-  -AnswerFile "C:\Downloads\answer.toml" `
-  -OutputPath "C:\Output\pve-node01-auto.iso" `
-  -OnFirstBoot "C:\Scripts\first-boot.sh" `
-  -VlanId 10
+.\Proxmox-AutoInstallAssistant.ps1 prepare-iso -InputPath "C:\Downloads\proxmox-ve.iso" -AnswerFile "C:\Downloads\answer.toml" -OutputPath "C:\Output\pve-node01-auto.iso" -OnFirstBoot "C:\Scripts\first-boot.sh" -VlanId 10
 ```
 
 > **Note:** You can also run `prepare-iso` against an ISO that was previously prepared with another mode (e.g., `partition` or `http`). Existing `/auto-installer-mode.toml` and `/answer.toml` root entries are replaced cleanly with the new embedded configuration.
@@ -209,9 +200,7 @@ proxmox-auto-install-assistant device-match --filter-match all disk 'ID_SERIAL_S
 Run the script with a one-time process bypass:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Proxmox-AutoInstallAssistant.ps1 prepare-iso `
-  -InputPath "C:\Downloads\proxmox-ve.iso" `
-  -AnswerFile "C:\Downloads\answer.toml"
+powershell -ExecutionPolicy Bypass -File .\Proxmox-AutoInstallAssistant.ps1 prepare-iso -InputPath "C:\Downloads\proxmox-ve.iso" -AnswerFile "C:\Downloads\answer.toml"
 ```
 
 ### `Source ISO is not capable of automated installation (missing /auto-installer-capable)`
