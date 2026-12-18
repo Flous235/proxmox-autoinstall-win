@@ -1,180 +1,240 @@
-# Proxmox VE Auto-Install USB Creator for Windows
+# Proxmox Auto-Install Assistant for Windows
 
-A user-friendly PowerShell script to create **unattended (headless) Proxmox VE bootable USB installers** directly from Windows — no monitor, keyboard, or mouse needed on the target server, and no Linux tools required.
+![PowerShell 5.1+](https://img.shields.io/badge/PowerShell-5.1%2B%20%7C%207%2B-5391FE?logo=powershell&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows&logoColor=white)
+![Dependencies](https://img.shields.io/badge/Dependencies-None%20(Zero)-success)
+![Mode](https://img.shields.io/badge/Fetch%20Mode-ISO%20Embed%20Only-orange)
 
-`Create-ProxmoxAutoUSB.ps1` writes an official Proxmox VE ISO raw to a USB flash drive, creates a FAT32 `proxmox-ais` partition in the remaining space, and copies your `answer.toml` configuration onto it automatically.
+A **zero-dependency, pure PowerShell** port of the core ISO workflow from Proxmox's official [`proxmox-auto-install-assistant`](https://github.com/proxmox/pve-installer). It embeds your `answer.toml` (and an optional `proxmox-first-boot` executable) directly into a Proxmox installation ISO on Windows — **without `xorriso.exe`, WSL, Docker, or C# compilation**.
 
 ---
 
 ## Features
 
-- **Pure Windows solution:** Runs natively with built-in Windows PowerShell 5.1 — no third-party flashing tools or extra setup required.
-- **Auto-elevation:** Requests Administrator privileges automatically if not already running elevated.
-- **GUI file pickers:** Choose your Proxmox VE ISO and `answer.toml` via standard Windows Open File dialogs (optional CLI parameters are also supported).
-- **Safety filters:** Lists only removable USB drives (boot and system drives are hidden), verifies available capacity (`ISO size + 32 MB`), and requires typing `YES` in uppercase before erasing any disk.
-- **4 KB aligned raw write:** Writes the ISO block-by-block directly to `\\.\PhysicalDrive<N>` using a 4 MB buffer with 4096-byte final block alignment (safe for 512e and 4Kn drives) and shows live progress.
-- **Large USB stick support:** Caps the `proxmox-ais` FAT32 partition at **1 GB** so formatting succeeds reliably under Windows even on 64 GB, 128 GB, or larger flash drives.
-- **Encoding & filename cleanup:** Automatically normalizes `answer.toml` to clean **UTF-8 without BOM** with Unix (`LF`) line endings and always saves it as `answer.toml` (even if a `.txt` file was picked accidentally, with a warning).
-- **Graceful fallback:** If Windows cannot create a second partition on a hybrid ISO layout, the script completes cleanly and prints clear instructions for placing `answer.toml` on a second small FAT32 USB drive labeled `proxmox-ais`.
+- **Zero external dependencies:** Uses only built-in .NET `FileStream`, `BitConverter`, and `Encoding` APIs.
+- **No bootloader patching required:** Leaves `/boot/grub/grub.cfg`, El Torito BIOS/UEFI boot images, and the original ISO volume UUID intact.
+- **ISO9660 + Rock Ridge + Joliet aware:** Properly parses SUSP/RRIP (`SP`, `NM`, `PX`, `CE`, `ST`) and optional Joliet descriptors, builds sorted directory records, and relocates the root directory (updating Path Tables and immediate subdirectory `..` links) when needed.
+- **Hybrid MBR / GPT preservation:** Extends pure MBR hybrid ISO partitions or relocates backup GPT headers and partition entry arrays with recalculated IEEE 802.3 CRC32 checksums.
+- **Automatic encoding normalization:** Writes `/auto-installer-mode.toml` and `/answer.toml` as **UTF-8 without BOM** with Unix **LF** line endings.
+- **Built-in self-verification:** Reads every injected file back from the patched ISO byte-for-byte before finalizing the output file.
+- **Inspect & validate helpers:** Includes `inspect-iso` (with sensitive field redaction by default) and basic `validate-answer` checks.
+- **ISO-embed only by design:** Intentionally avoids separate `proxmox-ais` USB partition layouts and HTTP fetch servers — the resulting ISO is completely self-contained.
 
 ---
 
 ## Requirements
 
-- **OS:** Windows 10 or Windows 11 with **Windows PowerShell 5.1** (built in)
-- **ISO:** Official **Proxmox VE ISO** (version 8.2 or newer, e.g. `proxmox-ve_9.3-1.iso`) from [proxmox.com/en/downloads](https://www.proxmox.com/en/downloads)
-- **Answer file:** A valid `answer.toml` configuration file (see examples below)
-- **Hardware:** A USB flash drive (4 GB or larger recommended)
+- **Windows PowerShell 5.1** (built into Windows 10/11 and Windows Server) or **PowerShell 7+**
+- An automated-install-capable Proxmox installer ISO (must contain `/auto-installer-capable`)
+- Free disk space for a temporary working copy plus the final output ISO (roughly 2× the source ISO size)
+
+No administrator privileges are needed to prepare or inspect an ISO file.
 
 ---
 
-## Repository Structure
+## Quick Start
 
-```text
-.
-├── Create-ProxmoxAutoUSB.ps1   # Creates the bootable USB stick + 'proxmox-ais' partition
-├── answer.toml.example         # Optional template
-└── README.md
-```
+1. **Download or clone the repository:**
 
----
-
-## Installation
-
-### Option 1: Clone with Git
-```powershell
-git clone https://github.com/Flous235/proxmox-autoinstall-usb-windows.git
-cd proxmox-autoinstall-usb-windows
-```
-
-### Option 2: Download without Git
-1. Open [github.com/Flous235/proxmox-autoinstall-usb-windows](https://github.com/Flous235/proxmox-autoinstall-usb-windows).
-2. Click the green **Code** button and select **Download ZIP**.
-3. Extract the archive to a local folder of your choice (e.g. `C:\Tools\proxmox-autoinstall-usb-windows`).
-
-*(No further installation is needed — the script runs directly with built-in Windows PowerShell 5.1.)*
-
-
----
-
-## Step 1: Create Your `answer.toml`
-
-Create a text file named `answer.toml` with your desired server settings.
-
-### Option A: DHCP (Simplest)
-The server automatically obtains an IP address from your router (check your router's DHCP leases after installation).
-
-```toml
-[global]
-keyboard = "en-us"
-country = "us"
-fqdn = "pve.home.arpa"
-mailto = "admin@example.com"
-timezone = "UTC"
-root_password = "ChangeThisStrongPassword!"
-
-[network]
-source = "from-dhcp"
-
-[disk-setup]
-filesystem = "ext4"
-disk_list = ["/dev/sda"]
-```
-
-### Option B: Static IP Address
-Replace the `[network]` section above with:
-
-```toml
-[network]
-source = "from-answer"
-cidr = "192.168.1.50/24"
-gateway = "192.168.1.1"
-dns = "192.168.1.1"
-```
-
-### Key Fields to Double-Check
-- **`fqdn`:** Must be a fully qualified domain name containing a dot (e.g. `pve.home.arpa`, not just `pve`).
-- **`disk_list`:** Must match the target drive name in Linux (typically `["/dev/sda"]` for SATA drives or `["/dev/nvme0n1"]` for NVMe SSDs).
-- **`keyboard` / `country` / `timezone`:** Adjust to match your locale (e.g. `"de"`, `"at"`, `"Europe/Vienna"`).
-- **`root_password`:** Use a strong password — you will log in as `root` with this password after installation.
-
-*(For advanced options such as ZFS RAID-1, SSH keys, or NIC/disk filters, see the official [Proxmox VE Automated Installation documentation](https://pve.proxmox.com/wiki/Automated_Installation).)*
-
----
-
-## Step 2: Create the Auto-Install USB Drive
-
-> **WARNING:** This script **completely erases** all data on the selected USB drive. Double-check the disk model and size before confirming.
-
-### Interactive Usage (Recommended)
-1. Download or clone this repository and save `Create-ProxmoxAutoUSB.ps1` in a local folder.
-2. Right-click `Create-ProxmoxAutoUSB.ps1` and select **Run with PowerShell** — or run it from a PowerShell window:
    ```powershell
-   powershell -ExecutionPolicy Bypass -STA -File .\Create-ProxmoxAutoUSB.ps1
+   git clone [https://github.com/](https://github.com/)Flous235/proxmox-autoinstall-win.git
+   cd proxmox-auto-install-win
    ```
-3. Accept the Administrator (UAC) prompt when requested.
-4. Select your **Proxmox VE ISO** in the first dialog.
-5. Select your **`answer.toml`** file in the second dialog.
-6. Enter the **ID** of your target removable USB drive from the list (or `Q` to cancel).
-7. Review the summary and type `YES` (uppercase) to start writing.
-8. Wait until you see `SUCCESS! Your Proxmox auto-install USB is ready.` and press Enter to close.
 
-### Command-Line Parameters (Optional)
-You can pass any or all arguments directly to skip the interactive prompts:
+2. **(Optional) Run basic checks on your `answer.toml`:**
+
+   ```powershell
+   .\Proxmox-AutoInstallAssistant.ps1 validate-answer `
+     -InputPath "C:\Downloads\answer.toml"
+   ```
+
+3. **Embed `answer.toml` into your Proxmox ISO:**
+
+   ```powershell
+   .\Proxmox-AutoInstallAssistant.ps1 prepare-iso `
+     -InputPath "C:\Downloads\proxmox-ve.iso" `
+     -AnswerFile "C:\Downloads\answer.toml"
+   ```
+
+   By default, this creates `proxmox-ve-auto-from-iso.iso` in the same folder as the input ISO.
+
+4. **Inspect the generated ISO before flashing:**
+
+   ```powershell
+   .\Proxmox-AutoInstallAssistant.ps1 inspect-iso `
+     -InputPath "C:\Downloads\proxmox-ve-auto-from-iso.iso"
+   ```
+
+   Pass `-ShowSensitive` if you want to display passwords or tokens verbatim instead of `<redacted>`.
+
+---
+
+## Commands & Parameters
+
+### `prepare-iso`
+
+Embeds `/auto-installer-mode.toml` (`mode = "iso"`), `/answer.toml`, and an optional `/proxmox-first-boot` executable into a copy of the source ISO.
 
 ```powershell
-.\Create-ProxmoxAutoUSB.ps1 `
-  -IsoPath "C:\Downloads\proxmox-ve_9.3-1.iso" `
-  -TomlPath "C:\Downloads\answer.toml" `
-  -DiskNumber 2
+.\Proxmox-AutoInstallAssistant.ps1 prepare-iso -InputPath <iso> -AnswerFile <answer.toml> [options]
 ```
 
-| Parameter | Description |
-| :--- | :--- |
-| `-IsoPath` | Path to the source Proxmox VE `.iso` file |
-| `-TomlPath` | Path to your `answer.toml` configuration file |
-| `-DiskNumber` | Windows disk number of the target removable USB drive |
+| Parameter | Alias | Required | Description |
+| :--- | :--- | :---: | :--- |
+| `-InputPath <path>` | `-Input`, `-i` | Yes | Source Proxmox ISO (must contain `/auto-installer-capable`). |
+| `-AnswerFile <path>` | — | Yes | Path to `answer.toml` to embed at `/answer.toml`. |
+| `-OutputPath <path>` | — | No | Target ISO path. Defaults to `<name>-auto-from-iso.iso` next to the input ISO. |
+| `-OnFirstBoot <path>` | — | No | Executable run on first boot after install (max **1 MiB**, stored as `/proxmox-first-boot` with POSIX mode `0755`). Must also be enabled in `answer.toml`. |
+| `-VlanId <2..4094>` | — | No | Installer/management VLAN tag (`vlan_id` in `/auto-installer-mode.toml`). Requires a Proxmox ISO that supports it. |
+| `-TmpDir <dir>` | — | No | Staging directory for the temporary ISO copy. Defaults to the source ISO's directory. |
 
-*(The uppercase `YES` confirmation prompt is still required even when passing parameters.)*
+**With optional parameters:**
 
----
+```powershell
+.\Proxmox-AutoInstallAssistant.ps1 prepare-iso `
+  -InputPath "C:\Downloads\proxmox-ve.iso" `
+  -AnswerFile "C:\Downloads\answer.toml" `
+  -OutputPath "C:\Output\pve-node01-auto.iso" `
+  -OnFirstBoot "C:\Scripts\first-boot.sh" `
+  -VlanId 10
+```
 
-## Step 3: Deploy on Your Server
-
-1. Plug the prepared USB drive and an **Ethernet cable** into your server.
-2. Make sure the server is configured to boot from USB.
-3. Power on the server and wait roughly **5–10 minutes** while Proxmox installs and reboots automatically.
-4. **Remove the USB drive** after reboot so it does not trigger another reinstall on future restarts.
-5. Open the Proxmox web UI in your browser:
-   ```text
-   https://<SERVER-IP>:8006
-   ```
-6. Accept the self-signed TLS certificate warning and sign in with:
-   - **Username:** `root`
-   - **Password:** the `root_password` defined in your `answer.toml`
+> **Note:** You can also run `prepare-iso` against an ISO that was previously prepared with another mode (e.g., `partition` or `http`). Existing `/auto-installer-mode.toml` and `/answer.toml` root entries are replaced cleanly with the new embedded configuration.
 
 ---
 
-## Troubleshooting & Notes
+### `inspect-iso`
 
-- **Windows cannot create the `proxmox-ais` partition after writing the ISO:**
-  Some USB flash drives or Windows builds block partitioning on hybrid ISO layouts. If the script shows a warning at Step 3, the Proxmox ISO itself was still written successfully. Format a **second small USB drive** as **FAT32**, label it exactly `proxmox-ais`, copy `answer.toml` into its root directory, and plug both USB drives into the server during boot.
-- **Server boots into the manual installer instead of auto-installing:**
-  Verify that the partition label is exactly `proxmox-ais` and the file is named `answer.toml` (not `answer.toml.txt`). Carefully check all fields in `answer.toml` — common mistakes include a missing dot in `fqdn`, an empty or invalid value, or the wrong device path in `disk_list` (e.g. `/dev/sda` vs. `/dev/nvme0n1`).
-- **PowerShell Execution Policy blocks the script:**
-  Launch it with `-ExecutionPolicy Bypass` (as shown in Step 2). This applies only to that single run and does not change your system-wide policy.
-- **Installation finishes, but the web UI is unreachable:**
-  Confirm that the Ethernet cable is connected to the active NIC. If using `source = "from-dhcp"`, check your router's DHCP lease table for the assigned IP. If using a static IP, verify there is no IP conflict and that the subnet mask and gateway match your network.
-- **PowerShell version note:**
-  When auto-elevating, the script launches `powershell.exe` (Windows PowerShell 5.1, built into Windows 10/11).
+Reads `/.disk/info`, checks `/auto-installer-capable`, parses `/auto-installer-mode.toml`, and prints the embedded `/answer.toml` (with sensitive fields redacted by default).
+
+```powershell
+.\Proxmox-AutoInstallAssistant.ps1 inspect-iso -InputPath <iso> [-ShowSensitive]
+```
+
+| Parameter | Alias | Required | Description |
+| :--- | :--- | :---: | :--- |
+| `-InputPath <path>` | `-Input`, `-i` | Yes | ISO file to inspect. |
+| `-ShowSensitive` | — | No | Show `root-password`, `root-password-hashed`, `subscription-key`, and webhook `auth-token` verbatim instead of `<redacted>`. |
+
+Redacted sections and keys (both canonical `kebab-case` and legacy `snake_case` names are masked):
+- `[global]`: `root-password`, `root-password-hashed`, `subscription-key`
+- `[post-installation-webhook]`: `auth-token`
 
 ---
 
-## Disclaimer
+### `validate-answer`
 
-`Create-ProxmoxAutoUSB.ps1` performs raw writes directly to physical disk devices (`\\.\PhysicalDrive<N>`). Although built-in safeguards limit selection to removable USB drives and require explicit `YES` confirmation, always verify your target disk ID before proceeding.
+Performs lightweight client-side checks on an `answer.toml` file (does not replace full Rust schema validation).
 
-## License
+```powershell
+.\Proxmox-AutoInstallAssistant.ps1 validate-answer -InputPath <answer.toml>
+```
 
-Add your preferred license here (for example, [MIT License](https://choosealicense.com/licenses/mit/)).
-](https://github.com/Flous235/proxmox-autoinstall-usb-windows.git)
+Checks performed:
+- File exists and is non-empty
+- Warns if a UTF-8 BOM is present (automatically stripped by `prepare-iso`)
+- Warns on deprecated `snake_case` keys outside `[network.filter]`, `[network.bond.filter]`, and `[disk-setup.filter]` (kebab-case is preferred since PVE 8.4-1 / PBS 3.4-1)
+- Verifies `[global]`, `[network]`, and `[disk-setup]` sections exist
+- Verifies `global.fqdn` contains a dot (`.`)
+
+---
+
+### `help`
+
+Displays built-in usage documentation:
+
+```powershell
+.\Proxmox-AutoInstallAssistant.ps1 help
+```
+
+---
+
+## Writing the Prepared ISO to a USB Drive
+
+Write the generated `*-auto-from-iso.iso` as a **raw / DD image** using tools such as **Rufus (DD Image mode)** or **balenaEtcher**.
+
+> **Do not modify the USB partitions:** A written Proxmox hybrid ISO creates several partitions (e.g., small raw metadata partitions, an ~8 MB EFI partition, and the main installer image) that Windows Disk Management cannot fully browse. Do **not** format, delete, or copy `answer.toml` onto those partitions — everything is already embedded inside the ISO.
+
+---
+
+## How It Works
+
+Unlike legacy remastering guides, modern Proxmox installer ISOs do **not** require editing `/boot/grub/grub.cfg` to activate unattended installation. The official `proxmox-auto-install-assistant` relies on `xorriso` to inject `/auto-installer-mode.toml` (and optional `/answer.toml` and `/proxmox-first-boot`) into the ISO root directory; the bundled GRUB configuration automatically detects those files at boot.
+
+This script reproduces that exact ISO layout in pure PowerShell:
+
+1. Copies the source ISO to a temporary `.tmp` file in `-TmpDir` (or alongside the source ISO).
+2. Parses the Primary Volume Descriptor (PVD), optional Joliet Supplementary Volume Descriptor (SVD), and Rock Ridge metadata, verifying `/auto-installer-capable` is present.
+3. Appends new file extents aligned to **2048-byte** ISO9660 sectors at the end of the image:
+   - `/auto-installer-mode.toml`:
+     ```toml
+     mode = "iso"
+     partition_label = "proxmox-ais"
+
+     [http]
+     ```
+     *(Includes `vlan_id` before `[http]` if `-VlanId` is set, preserving exact compatibility with `AutoInstSettings` deserialization in `proxmox-auto-installer`.)*
+   - `/answer.toml` (UTF-8 without BOM, LF line endings)
+   - `/proxmox-first-boot` (optional, POSIX mode `0755`)
+4. Rebuilds the root directory sorted per ECMA-119 with matching Rock Ridge (`PX` + `NM`) and Joliet (UTF-16BE) records. If the new directory fits in the original allocation it is updated in-place; otherwise it is appended at the end and `.`, `..`, Type-L/M Path Tables, and immediate subdirectory `..` pointers are updated.
+5. Updates `Volume Space Size` in the PVD/SVD and adapts the hybrid system area (extends pure MBR ISO partition entries, or relocates the backup GPT header/entry array with recalculated CRC32 checksums and protective MBR size).
+6. Re-reads every injected file from the modified ISO and compares it byte-for-byte before copying the final ISO to `-OutputPath`.
+
+---
+
+## Troubleshooting
+
+### Installer fails with `no filter defined`
+Usually caused by one of the following in `answer.toml`:
+- `[disk-setup.filter]` is present but empty or contains only commented (`#`) lines, and no `disk-list` is specified.
+- `[network.filter]` is present but empty (or `source = "from-answer"` lacks an active filter).
+- Options such as `filesystem` or `filter-match` were accidentally placed *below* `[disk-setup.filter]`, turning them into filter keys.
+
+Fix the section structure, re-run `prepare-iso`, and verify with `inspect-iso`.
+
+### Finding exact `udev` disk/NIC properties
+Because hardware matching runs against Linux `udev` attributes, boot the target server into the Proxmox installer's **Debug Mode** shell and run:
+
+```bash
+proxmox-auto-install-assistant device-info
+```
+
+You can also test filters directly on that host before embedding them:
+
+```bash
+proxmox-auto-install-assistant device-match --filter-match all disk 'ID_SERIAL_SHORT=*2222*' 'DEVNAME=*nvme*'
+```
+
+### Script execution blocked by PowerShell Execution Policy
+Run the script with a one-time process bypass:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Proxmox-AutoInstallAssistant.ps1 prepare-iso `
+  -InputPath "C:\Downloads\proxmox-ve.iso" `
+  -AnswerFile "C:\Downloads\answer.toml"
+```
+
+### `Source ISO is not capable of automated installation (missing /auto-installer-capable)`
+The ISO is too old or is not a Proxmox automated-install-capable ISO. Download a newer Proxmox VE / PBS / PDM installer image.
+
+### Double-checking with 7-Zip
+If you have 7-Zip installed, open the generated `*-auto-from-iso.iso` and confirm `auto-installer-mode.toml` and `answer.toml` appear directly in the root directory.
+
+---
+
+## Comparison with Official `proxmox-auto-install-assistant`
+
+| Feature | Official Linux Binary | `Proxmox-AutoInstallAssistant.ps1` |
+| :--- | :---: | :---: |
+| Runs natively on Windows (no WSL/Docker/xorriso) | No | **Yes** |
+| `prepare-iso` (embed `answer.toml` in ISO) | Yes | **Yes** |
+| `prepare-iso` (`partition` / `http` modes) | Yes | No (removed by design) |
+| `--on-first-boot` (`/proxmox-first-boot`) | Yes | **Yes** |
+| `--vlan-id` | Yes | **Yes** |
+| `inspect-iso` (with redaction / `-ShowSensitive`) | Yes | **Yes** |
+| `validate-answer` (basic keys/sections/BOM/FQDN) | Yes (full schema + locale) | Basic checks only |
+| `--verify-root-password` | Yes | No (Linux `crypt`) |
+| `--pxe` / `--pxe-loader ipxe` | Yes | No (requires `zstd` → `gzip`) |
+| `device-info`, `device-match`, `system-info` | Yes | No (Linux `sysfs`/`udevadm`) |
+
+> **ISO format note:** Multi-extent ISO9660 files are not supported by the built-in ISO parser (standard Proxmox installer ISOs do not use them for the injected root files).
