@@ -9,6 +9,32 @@ A **zero-dependency, pure PowerShell** port of the core ISO workflow from Proxmo
 
 ---
 
+## Table of Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick Start](#quick-start)
+- [Commands & Parameters](#commands--parameters)
+  - [`prepare-iso`](#prepare-iso)
+  - [`inspect-iso`](#inspect-iso)
+  - [`validate-answer`](#validate-answer)
+  - [`help`](#help)
+- [Example `answer.toml`](#example-answertoml)
+  - [Filter Glob Syntax](#filter-glob-syntax)
+- [Writing the Prepared ISO to a USB Drive](#writing-the-prepared-iso-to-a-usb-drive)
+- [How It Works](#how-it-works)
+- [Troubleshooting](#troubleshooting)
+  - [Installer fails with `no filter defined`](#installer-fails-with-no-filter-defined)
+  - [Finding exact `udev` disk/NIC properties](#finding-exact-udev-disknic-properties)
+  - [Script execution blocked by PowerShell Execution Policy](#script-execution-blocked-by-powershell-execution-policy)
+  - [`Source ISO is not capable of automated installation (missing /auto-installer-capable)`](#source-iso-is-not-capable-of-automated-installation-missing-auto-installer-capable)
+  - [Double-checking with 7-Zip](#double-checking-with-7-zip)
+- [Comparison with Official `proxmox-auto-install-assistant`](#comparison-with-official-proxmox-auto-install-assistant)
+- [Security & Testing Notes](#security--testing-notes)
+- [Acknowledgements & License](#acknowledgements--license)
+
+---
+
 ## Features
 
 - **Zero external dependencies:** Uses only built-in .NET `FileStream`, `BitConverter`, and `Encoding` APIs.
